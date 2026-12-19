@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="orbit.ico">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="motion.css">
+  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="activities.css">
+  <title>ORBIT · 桌面助手</title>
+  <script defer src="icons.js"></script><script defer src="bridge.js"></script>
+  <script defer src="dock.js"></script><script defer src="motion.js"></script><script defer src="game.js"></script><script defer src="updates.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand drag">
+        <img class="brand-mark" src="mark.png" width="44" height="44" alt="">
+        <strong>ORBIT</strong>
+      </div>
+      <nav id="nav" aria-label="主导航"></nav>
+      <div class="aside-bottom">
+        <div id="options"></div>
+        <div class="device" id="device"></div>
+      </div>
+    </aside>
+    <div class="stage">
+      <header class="bar drag">
+        <div class="path"><button class="icon" data-act="collapse" aria-label="折叠或展开侧栏" title="折叠或展开侧栏" data-icon="side"></button><b id="pageTitle">总览</b></div>
+        <div id="dock" aria-label="灵动岛">
+          <div id="dockBody">
+            <button id="island" class="capsule" data-act="island" aria-label="展开灵动岛" aria-expanded="false" aria-controls="flyout"></button>
+            <div class="flyout" id="flyout" hidden></div>
+            <div class="playing-art" aria-hidden="true"></div>
+          </div>
+          <button id="bubble" data-isle="secondary" aria-label="查看另一个活动" hidden></button>
+          <svg class="liquid" width="39" height="37" aria-hidden="true"><path fill="black"/></svg>
+          <span id="dockAnnounce" aria-live="polite"></span>
+        </div>
+        <div class="bar-right">
+          <span class="preview-mode">演示数据</span>
+          <button class="icon" id="theme" aria-label="切换明暗主题" title="切换明暗主题" data-act="theme" data-icon="sun"></button>
+          <span class="window-controls">
+            <button data-act="min" aria-label="最小化" data-icon="min"></button>
+            <button data-act="max" id="max" aria-label="最大化或还原" data-icon="max"></button>
+            <button data-act="close" aria-label="关闭" data-icon="close"></button>
+          </span>
+        </div>
+      </header>
+      <main id="main"></main>
+    </div>
+  </div>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="licenses" aria-label="软件许可"><form method="dialog"><div class="section-title"><h2>软件许可与第三方声明</h2><button class="icon" aria-label="关闭" data-icon="close"></button></div></form><pre></pre></dialog>
+  <dialog id="closePicker" aria-labelledby="closeTitle" aria-describedby="closeHint">
+    <div class="section-title"><img src="mark.png" width="36" height="36" alt=""><h2 id="closeTitle">关闭 ORBIT</h2><button class="icon" data-act="cancelClose" aria-label="取消" data-icon="close"></button></div>
+    <p id="closeHint">最小化到系统托盘后，计时和音乐识别会继续运行。点击托盘图标即可恢复窗口。</p>
+    <label class="remember-close"><input id="rememberClose" type="checkbox">记住我的选择</label>
+    <div class="actions"><button class="btn" data-act="quit">退出应用</button><button class="btn primary" data-act="tray" autofocus>最小化到托盘</button></div>
+  </dialog>
+  <dialog id="timerPicker" aria-labelledby="timerTitle">
+    <form id="timerForm">
+      <div class="section-title"><h2 id="timerTitle">计时器</h2><button type="button" class="icon" data-act="dismissTimer" aria-label="关闭" data-icon="close"></button></div>
+      <label><input id="timerMinutes" type="number" value="25" required min="1" max="180" aria-label="计时分钟数">分钟</label>
+      <div class="timer-presets">
+        <button type="button" data-act="preset" data-id="5">5 分</button><button type="button" data-act="preset" data-id="15">15 分</button>
+        <button type="button" data-act="preset" data-id="25">25 分</button><button type="button" data-act="preset" data-id="45">45 分</button>
+      </div>
+      <button class="btn primary" type="submit" id="timerStart">开始计时</button>
+    </form>
+  </dialog>
+  <div id="drag-overlay" hidden><div data-icon="folder" class="dropicon"></div><strong>松开以添加到文件工坊</strong><span>原文件将保留在原位置</span></div>
+  <input id="webFiles" type="file" multiple hidden>
+</body>
+</html>

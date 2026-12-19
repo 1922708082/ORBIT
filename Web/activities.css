@@ -1,0 +1,91 @@
+/* 空闲时保持完整的黑色轮廓，只在有活动时显示内容。 */
+#dock[data-face=system] #island{cursor:default}
+#dock[data-face=system] #dockBody{box-shadow:0 2px 5px #03020e25}
+#dock .capsule[data-mode=focus]{padding-inline:16px}
+#dock [data-mode=focus] svg{color:#bea8ff}
+#dock .capsule[data-mode=music]{padding-inline:42px;justify-content:center}
+#dock .transport{position:relative;gap:26px}
+#dock .song-range{appearance:none;display:block;width:calc(100% - 6px);margin:0 3px;height:15px;background:none;cursor:pointer;touch-action:none;border:0;padding:0}
+#dock .song-range::-webkit-slider-runnable-track{height:4px;border-radius:10px;background:linear-gradient(90deg,#7af2ff,#c5b2ff,#ff97c7) left / var(--played,0%) 100% no-repeat,#333338}
+#dock .song-range::-webkit-slider-thumb{appearance:none;width:7px;height:7px;border-radius:50%;margin-top:-1.5px;background:#fff;transition:transform .16s}
+#dock .song-range:is(:hover,:active)::-webkit-slider-thumb{transform:scale(1.6)}
+#dock .song-range:disabled{cursor:default}
+#dock .song-range:disabled::-webkit-slider-thumb{opacity:0}
+#dock.paused .playing-art .pulse-bars svg{fill:currentColor}
+#dock.paused .playing-art .pulse-bars{color:#ff85ac}
+#dock .playing-art.playing .resume{pointer-events:auto;border-radius:50%;width:30px;height:30px;margin-inline:-6px}
+#dock .playing-art.playing .resume:hover{color:white;background:#ffffff12}
+#dock .playing-art:not(.playing) .resume{pointer-events:none}
+#dock .running.system-clock button:not(.bare){width:78px;height:36px;color:#ffbd50}
+#dock .running.system-clock b,#dock .running.hours b{font-size:21px}
+#dock .running.system-clock{gap:5px}
+#dock .transport small{position:absolute;left:4px;letter-spacing:0;font-size:10.5px}
+#dock .transport [data-isle=lyrics]{position:absolute;right:3px;color:#cbb8ff;height:30px;width:32px}
+#dock .flyout[data-mode=music] .seek i{background:linear-gradient(90deg,#7af2ff,#c5b2ff,#ff97c7)}
+.verse{display:grid;align-items:center;justify-items:center;position:relative;gap:4px;min-width:0;width:100%}
+.verse:before{position:absolute;content:"";pointer-events:none;inset:-26px -14px;background:radial-gradient(ellipse at 48% 46%,#935af544,transparent 66%),radial-gradient(ellipse at 16% 48%,#17beea20,transparent 53%);animation:aura 5.6s ease-in-out infinite alternate}
+@keyframes aura{from{translate:-8% 0;opacity:.6}to{translate:9% 0;opacity:1}}
+#dock.paused .verse:before{animation-play-state:paused}
+.verse .line,.verse small{max-width:100%;min-width:0;display:block;overflow:hidden;white-space:pre;position:relative;text-overflow:ellipsis}
+.verse .line{width:100%;text-align:center;line-height:1.7;font-size:17px}
+.capsule .verse .line{font-size:13px}
+.verse b{display:inline-block;position:relative;color:#c0bdcd}
+.verse .lit{position:absolute;inset:0;background:linear-gradient(90deg,#7af2ff,#c5b2ff 48%,#ff97c7);background-clip:text;-webkit-text-fill-color:transparent}
+.verse .lit:before{content:attr(data-text)}
+.still .verse b{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+#dock .verse small{height:18px;color:#aca7bf}
+dialog{width:min(360px,90vw);border-radius:26px;background:var(--panel);color:var(--text);padding:22px 24px 24px;border:1px solid var(--edge);box-shadow:0 22px 92px #0005}
+dialog::backdrop{background:#06081366;backdrop-filter:blur(6px)}
+dialog[open]{animation:pick-time .29s var(--ease)}
+#closePicker{width:min(390px,92vw)}
+#closePicker h2{flex:1;margin-left:6px}
+#closePicker p{margin:17px 0 13px}
+#closePicker .remember-close{display:flex;align-items:center;gap:8px;font-size:13px;width:fit-content;cursor:pointer;margin-bottom:19px}
+#rememberClose{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
+#closeAction{flex:none;max-width:46%}
+#updatePanel .section-title{justify-content:space-between}
+.update-info{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px}
+.update-info>div:first-child{flex:1;min-width:210px}
+.update-info small{display:block;margin-top:6px;color:var(--sub);line-height:1.65}
+#updatePanel progress{width:100%;height:6px;margin-top:14px;accent-color:var(--accent)}
+.license-link{font-size:12px;color:var(--sub);width:fit-content}
+#licenses{width:min(760px,90vw)}
+#licenses .section-title{justify-content:space-between}
+#licenses pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 Consolas,monospace;max-height:60vh;overflow:auto;user-select:text;padding-right:14px}
+#closePicker .btn{flex:1;height:41px;border-radius:13px}
+@keyframes pick-time{from{opacity:0;transform:translateY(14px) scale(.95)}}
+#timerPicker label,.timer-presets,.auto-game,.frame-history,.game-rule,.rule-actions,.music-status,.offset{display:flex;align-items:center;gap:10px}
+#timerPicker label{justify-content:center;margin:18px auto 22px;font-size:15px;color:var(--sub)}
+#timerPicker input{border:0;border-radius:14px;width:130px;padding:0;background:var(--hover);font-size:46px;text-align:center;color:var(--text);font-weight:550}
+#timerPicker input::-webkit-inner-spin-button{display:none}
+#timerPicker input::selection{background:var(--wash);color:var(--accent)}
+#dock[data-face=system] #dockBody:has(#island:focus-visible){outline:0}
+#timerStart{width:100%;margin-top:21px;border-radius:14px;height:42px}
+.timer-presets button{flex:1;background:var(--hover);border-radius:11px;padding:9px 5px;font-size:13px}
+.timer-presets button:hover,.timer-presets button:focus-visible{background:var(--wash);color:var(--accent)}
+#timerPicker .section-title,.auto-game,.music-status,.game-rule{justify-content:space-between}
+#timerPicker .section-title{margin:0}
+.music-status{padding:14px 16px;background:linear-gradient(105deg,var(--wash),var(--hover));border-radius:14px;margin:16px auto 6px}
+.music-status>div:first-child,#musicOptions .setting>div:first-of-type,.game-rule span{min-width:0;overflow-wrap:anywhere}
+.music-status small{margin-top:4px}
+#musicOptions .actions{flex:none}
+#musicOptions .setting-icon{--ink:var(--accent)}
+#musicOptions .setting:has([data-act=mediaOn]) .setting-icon{--ink:#f57599}
+.offset{gap:3px;font-variant-numeric:tabular-nums}
+.offset button[data-id="0"]{min-width:50px}
+.auto-game{margin-top:14px;border-top:1px solid var(--edge);padding-top:12px}
+.auto-game small{margin-top:3px}
+.game-rules,.frame-history{margin-top:9px;font-size:12px;color:var(--sub)}
+.game-rules summary{cursor:pointer;display:list-item;width:fit-content;color:var(--accent)}
+.game-rules[open] summary,.rule-actions{margin-block:10px}
+.game-rule{border-top:1px solid var(--edge);padding-block:4px}
+.frame-history select{width:0;flex:1}
+@container dashboard (max-width:520px){
+  #musicOptions .setting,.music-status{flex-wrap:wrap;gap:10px}
+  #musicOptions .setting:has(.actions,.offset){align-items:flex-start;flex-direction:column}
+}
+@media(max-width:620px){
+  #dock .transport{gap:12px}
+  #dock .transport small{left:0}
+  #dock .transport [data-isle=lyrics]{right:0}
+}

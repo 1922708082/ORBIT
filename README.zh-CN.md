@@ -5,3 +5,6 @@
 [GitHub](https://github.com/1922708082/ORBIT) · [Gitee](https://gitee.com/muya0/ORBIT) · [GitCode](https://gitcode.com/m0_60328862/ORBIT)
 
 项目自有代码和宣传片脚本采用 [GNU GPL 第 3 版](LICENSE)。第三方组件保留各自的许可条款。
+
+
+[下载、使用和源码构建说明](README.md)
