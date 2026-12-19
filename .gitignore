@@ -1,0 +1,17 @@
+bin/
+obj/
+dist/
+artifacts/
+*.user
+.vs/
+__pycache__/
+*.pfx
+*.p12
+*.pem
+*.key
+*.dpapi
+*.secret
+*.user.json
+令牌*.txt
+.env*
+.venv/
