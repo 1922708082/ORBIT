@@ -44,12 +44,13 @@ internal static class UpdateChecks
         if(online){
             using var client=Updates.Client();
             var update=new Updates(client);
-            var info=await update.Check(default);
+            var verified=new System.Collections.Concurrent.ConcurrentBag<string>();
+            var info=await update.Check(default,verified.Add);
             if(info.Version!=Updates.Version)throw new Exception("线上清单版本未同步");
             int connections=0;
             var file=await update.Download(info,dir,d=>connections=d.Connections,default);
             await Updates.VerifyFile(file,info,default);
-            File.WriteAllText(Path.Combine(dir,"online.json"),JsonSerializer.Serialize(new{info.Version,info.Size,info.Sha256,connections}));
+            File.WriteAllText(Path.Combine(dir,"online.json"),JsonSerializer.Serialize(new{info.Version,info.Size,info.Sha256,connections,verified}));
             return;
         }
         byte[] data=new byte[2*1024*1024+53];
@@ -61,8 +62,11 @@ internal static class UpdateChecks
         var payload=JsonSerializer.SerializeToUtf8Bytes(release);
         byte[] signature=signer.SignData(payload,HashAlgorithmName.SHA256);
         byte[] Envelope()=>JsonSerializer.SerializeToUtf8Bytes(new{payload,signature});
+        byte[] ContentApi()=>JsonSerializer.SerializeToUtf8Bytes(new{name="stable.json",encoding="base64",content=Envelope()});
         if(Updates.Verify(Envelope(),pub).Version!=release.Version)throw new Exception("签名校验错误");
+        if(Updates.FromFeed("api.gitcode.com",ContentApi(),pub).Version!=release.Version)throw new Exception("未能解析公开内容接口");
         signature[8]^=4;
+        try{Updates.FromFeed("api.gitcode.com",ContentApi(),pub);throw new Exception("接受了无效签名的内容接口数据");}catch(InvalidDataException){}
         try{Updates.Verify(Envelope(),pub);throw new Exception("接受了无效签名");}catch(InvalidDataException){}
         var fixture=new Fixture(data);
         using var client2=new HttpClient(fixture);

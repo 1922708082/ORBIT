@@ -17,7 +17,7 @@ internal sealed class Updates(HttpClient client)
 {
     static readonly string[] feeds=[
         "https://gitee.com/muya0/ORBIT/raw/main/stable.json",
-        "https://raw.gitcode.com/m0_60328862/ORBIT/raw/main/stable.json",
+        "https://api.gitcode.com/api/v5/repos/m0_60328862/ORBIT/contents/stable.json?ref=main",
         "https://raw.githubusercontent.com/1922708082/ORBIT/main/stable.json"
     ];
     static readonly JsonSerializerOptions json=new(JsonSerializerDefaults.Web);
@@ -46,7 +46,19 @@ internal sealed class Updates(HttpClient client)
             throw new InvalidDataException("更新清单格式不正确");
         return release;
     }
-    public async Task<Release> Check(CancellationToken cancel){
+    // GitCode 原始预览可能会拒绝 JSON。公开内容接口返回的文件也要通过同一签名校验。
+    internal static Release FromFeed(string host,byte[] bytes,string? testKey=null){
+        if(host=="api.gitcode.com"){
+            using var document=JsonDocument.Parse(bytes);
+            var entry=document.RootElement;
+            if(entry.GetProperty("encoding").GetString()!="base64"||
+               entry.GetProperty("name").GetString()!="stable.json")
+                throw new InvalidDataException("GitCode 未返回更新清单");
+            bytes=Convert.FromBase64String(entry.GetProperty("content").GetString()??"");
+        }
+        return Verify(bytes,testKey);
+    }
+    public async Task<Release> Check(CancellationToken cancel,Action<string>? onVerified=null){
         async Task<Release?> One(string uri){
             using var timer=CancellationTokenSource.CreateLinkedTokenSource(cancel);
             timer.CancelAfter(TimeSpan.FromSeconds(9));
@@ -55,7 +67,10 @@ internal sealed class Updates(HttpClient client)
                 req.Headers.CacheControl=new(){NoCache=true};
                 using var resp=await client.SendAsync(req,timer.Token).ConfigureAwait(false);
                 resp.EnsureSuccessStatusCode();
-                return Verify(await resp.Content.ReadAsByteArrayAsync(timer.Token).ConfigureAwait(false));
+                var host=new Uri(uri).Host;
+                var release=FromFeed(host,await resp.Content.ReadAsByteArrayAsync(timer.Token).ConfigureAwait(false));
+                onVerified?.Invoke(host);
+                return release;
             }catch(Exception)when(!cancel.IsCancellationRequested){return null;}
         }
         var results=await Task.WhenAll(feeds.Select(One)).ConfigureAwait(false);

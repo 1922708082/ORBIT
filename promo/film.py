@@ -1,5 +1,6 @@
 """ORBIT 发布片。自绘三维星球、轨道、数据和摄影机，直接合成自检控件帧及离线界面。"""
 import argparse, math, os, subprocess, sys
+import qrcode
 from pathlib import Path
 from functools import lru_cache
 import numpy as np
@@ -13,43 +14,57 @@ p=argparse.ArgumentParser()
 p.add_argument('--frames',type=Path,default=base/'bin/Portable/check/frames')
 p.add_argument('--preview',action='store_true')
 p.add_argument('--fps',type=int,default=60)
-p.add_argument('--encode',default='libx264',choices=['libx264','h264_nvenc'])
+p.add_argument('--encode',default='libx264',choices=['libx264','h264_nvenc','hevc_nvenc'])
 p.add_argument('--audio',type=Path,default=out/'score.wav')
 p.add_argument('--mix',action='store_true')
-p.add_argument('--beat-cut',action='store_true',help='按发行片两段 132 BPM 的实测节拍对齐，需自备授权配乐')
+p.add_argument('--beat-cut',action='store_true',help='使用《苹果进行曲》发行片时间轴，需自备授权配乐和对应控件帧')
 a=p.parse_args()
+master=a.encode=='hevc_nvenc'
+video=out/('ORBIT-Launch-4K.mp4' if master else 'ORBIT-Launch.mp4')
+picture=out/('picture-4K.mp4' if master else 'picture.mp4')
+singdir=out/'sing4k'
 ff=imageio_ffmpeg.get_ffmpeg_exe()
-B=60/132
-# 两次主鼓间隔并非整数拍，中间的人声再入处重设时间轴。
-first,second=10.043,70.563
-cuts=[0,first,first+16*B,first+32*B,first+64*B,first+80*B,first+96*B,60.503,
-      second,second+32*B,second+64*B,second+88*B,121.6827] if a.beat_cut else [10.*i for i in range(13)]
+B=60/85.6 if a.beat_cut else .625
+# 以实际落鼓时间校准全片。保留 32 拍连续人声，歌词和原音都从片头计时。
+origin=.676 if a.beat_cut else 0.
+cuts=([0]+[origin+j*B for j in (8,16,32,64,80,88,100,112,128,144,160)]+[121.490667]
+      if a.beat_cut else [10.*i for i in range(13)])
+if a.beat_cut and a.fps!=60:raise ValueError('发行时间轴和原生歌词帧使用 60 fps')
 duration=round(cuts[-1]*a.fps)/a.fps
 audio_env=None
 if a.beat_cut and not a.mix:
     raw=np.frombuffer(subprocess.check_output([ff,'-loglevel','error','-i',str(a.audio),'-ac','1','-ar','12000','-f','f32le','-']),dtype='<f4')
-    if len(raw)/12000<duration-.05:raise ValueError('所选音频短于剪辑时间轴')
+    if abs(len(raw)/12000-duration)>.05:raise ValueError('所选音频与发行片时间轴不符')
     windows=np.lib.stride_tricks.sliding_window_view(np.pad(raw,(512,512)),1024)[::120]
     spectrum=np.abs(np.fft.rfft(windows*np.hanning(1024),axis=1))[:,2:302]
     audio_env=np.log1p(spectrum.reshape(-1,75,4).mean(axis=2))
     audio_env=np.clip(audio_env/(np.percentile(audio_env,98,axis=0)+.01),0,1)
-    audio_env=(audio_env+2*np.roll(audio_env,2,0)+np.roll(audio_env,4,0))/4
+    padded=np.pad(audio_env,((4,0),(0,0)),mode='edge')
+    audio_env=(padded[4:]+2*padded[2:-2]+padded[:-4])/4
 def mix():
     # 可单独替换经授权的本地音频。源音频不会复制到仓库。
-    subprocess.run([ff,'-hide_banner','-loglevel','error','-y','-i',str(out/'picture.mp4'),'-i',str(a.audio),
-        '-map','0:v','-map','1:a','-map_metadata','-1','-af',f'aresample=48000,apad,atrim=duration={duration},afade=t=in:d=0.08,afade=t=out:st={duration-1.3}:d=1.3,loudnorm=I=-15:TP=-1.9:LRA=9',
-        '-c:v','copy','-c:a','aac','-ar','48000','-b:a','256k','-t',str(duration),'-movflags','+faststart',str(out/'ORBIT-Launch.mp4')],check=True)
+    subprocess.run([ff,'-hide_banner','-loglevel','error','-y','-i',str(picture),'-i',str(a.audio),
+        '-map','0:v','-map','1:a','-map_metadata','-1','-af',f'aresample=48000,apad,atrim=duration={duration},afade=t=in:d=0.04,afade=t=out:st={duration-1.3}:d=1.3,loudnorm=I=-15:TP=-1.9:LRA=9',
+        '-c:v','copy','-c:a','aac','-ar','48000','-b:a','320k','-metadata','title=ORBIT 桌面助手 · Windows x64',
+        '-t',str(duration),'-movflags','+faststart',str(video)],check=True)
 if a.mix:
     mix();sys.exit()
 ctx=gl.create_standalone_context(require=330)
 ctx.enable(gl.BLEND)
 ctx.blend_func=gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA
-W,H=1920,1080
-fb=ctx.simple_framebuffer((W,H),components=4)
+W,H=(3840,2160) if master else (1920,1080)
+scene=ctx.texture((W,H),4,dtype='f2' if master else 'f1')
+fb=ctx.framebuffer(color_attachments=[scene])
 fb.use()
-sky=ctx.program(vertex_shader="""#version 330
+screen="""#version 330
 void main(){vec2 xy=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(xy*2.-1.,0.,1.);}
-""",fragment_shader=(base/'promo/sky.frag').read_text('utf8'))
+"""
+if master:
+    plane=ctx.texture((W,H*3//2),1,dtype='u2')
+    encoded=ctx.framebuffer(color_attachments=[plane])
+    pack=ctx.program(vertex_shader=screen,fragment_shader=(base/'promo/p010.frag').read_text('utf8'))
+    packer=ctx.vertex_array(pack,[])
+sky=ctx.program(vertex_shader=screen,fragment_shader=(base/'promo/sky.frag').read_text('utf8'))
 world=ctx.vertex_array(sky,[])
 sky['res'].value=(W,H)
 sprite=ctx.program(vertex_shader="""#version 330
@@ -76,7 +91,8 @@ void main(){
  vec2 b=abs(uv-.5)*dims-.5*dims+rad;
  float sd=length(max(b,0.))+min(max(b.x,b.y),0.)-rad;
  vec4 v=color.a<0.?texture(tex,uv):color;
- frag=vec4(v.rgb,v.a*alpha*(1.-smoothstep(-1.,.3,sd)));
+ float edge=max(.12,.6*fwidth(sd));
+ frag=vec4(v.rgb,v.a*alpha*(1.-smoothstep(-edge,edge,sd)));
 }""")
 quad=ctx.vertex_array(sprite,[])
 fontdir=Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts'
@@ -91,6 +107,11 @@ def make(im):
 @lru_cache(36)
 def photo(name):
     with Image.open(ui/(name+'.png') if name!='mark' else base/'Web/mark.png') as im:return make(im)
+@lru_cache(1)
+def repo_code():
+    code=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_Q,border=4,box_size=12)
+    code.add_data('https://github.com/1922708082/ORBIT')
+    return make(code.make_image(fill_color='#080F23',back_color='white').convert('RGBA'))
 @lru_cache(216)
 def words(label,size,c,bold,en,spacing):
     f=font(size*2,bold,en)
@@ -141,10 +162,47 @@ def island(frame,x,y,w,op):
         with Image.open(a.frames/f'{idx:04}.png') as im:native.write(im.convert('RGBA').tobytes())
         last=idx
     sprite_at(native,x,y,w,w*424/748,op)
+if a.beat_cut:
+    vocals=ctx.texture((374*7,212*7),4)
+    vocals.filter=(gl.LINEAR,gl.LINEAR)
+    with Image.open(singdir/'cover.jpg') as im:label=make(im)
+    record=ctx.program(vertex_shader="""#version 330
+    uniform vec3 place;
+    out vec2 pos;
+    void main(){
+        pos=2.*vec2(gl_VertexID&1,gl_VertexID>>1)-1.;
+        gl_Position=vec4((place.xy-vec2(960,540)+pos*place.z)/vec2(960.,-540.),0,1);
+    }""",fragment_shader=(base/'promo/vinyl.frag').read_text('utf8'))
+    player=ctx.vertex_array(record,[])
+def sing(t,local,op,col,amp,beat):
+    # 从原生控件读取这一绝对帧。镜头可以推拉，歌词、进度和控制键不变速。
+    with Image.open(singdir/f'{round(t*a.fps):05}.png') as im:
+        vocals.write(im.tobytes('raw','RGBA'))
+    slide=smooth((local-15.5*B)/B)
+    zoom=smooth((local-4*B)/(10*B))
+    x=960+291*slide
+    y=689-53*slide
+    w=1130+110*zoom-126*slide
+    for i in range(75):
+        ampl=float(amp[i])
+        h=(12+205*ampl)*(1+beat*.20)
+        for width,glow in ((15,.12),(5,1)):
+            rect(108+i*23.,623,width,h,col,glow*(.35-.19*slide)*op,width/2)
+    if slide>0:
+        label.use(0)
+        record['place'].value=(440-540*(1-slide),620,312+3*beat)
+        record['time'].value=local
+        record['power'].value=float(amp[:5].mean())
+        record['opacity'].value=slide
+        player.render(gl.TRIANGLE_STRIP,vertices=4)
+    sprite_at(vocals,x,y,w,w*212/374,1)
 def poly(points,color,linewidth=4):
-    im=Image.new('RGBA',(1880,550))
+    im=Image.new('RGBA',(1880*2,550*2))
     d=ImageDraw.Draw(im)
-    d.line(points,fill=color,width=linewidth,joint='curve')
+    points=[(x*2,y*2) for x,y in points]
+    d.polygon(points+[(3759,1099),(0,1099)],fill='#83F4CA17')
+    for width,alpha in ((48,'0C'),(26,'21'),(linewidth*2,'FF')):
+        d.line(points,fill=color+alpha,width=width,joint='curve')
     return make(im)
 peaks=[float(14+math.sin(i*.29)+math.cos(i*.97)) for i in range(155)]
 for i,v in [(119,94),(37,74),(139,59),(14,51),(92,43)]:peaks[i]=v
@@ -161,20 +219,25 @@ chapters=['PROLOGUE','DESKTOP','DYNAMIC ISLAND','MUSIC','GAME FPS','FRAME TIME',
 @lru_cache(1)
 def mark():return photo('mark')
 def frame(t):
+    fb.use()
     n=min(11,max(0,np.searchsorted(cuts,t+.5/a.fps,side='right')-1))
     local=max(0,t-cuts[n])
     s=10*local/(cuts[n+1]-cuts[n])
     col=colors[n];accent=rgba(col)[:3];u=s/10
-    phase=((t-(first if t<60.503 else second)+.5/a.fps)%B) if a.beat_cut else t%.625
+    phase=(t-origin+.5/a.fps)%B
     beat=math.exp(-10*phase)
     amp=audio_env[min(round(t*100),len(audio_env)-1)] if audio_env is not None else None
     if amp is not None:beat*=.16+.84*float(amp[:3].mean())
     reveal=ease(s/1.28);fade=1-smooth((s-9.2)/.8)
     center=(.61-.13*u,.19-.18*u);size=.34+.032*u
     if n in (0,11):center=(.437-.07*u,.078-.06*u);size=(.82-.47*ease(s/4.7) if not n else .349+.016*u)
-    elif n in (1,4,9):center=(.08*math.cos(t*.21),-.92+u*.18);size=.62
-    elif n in (2,3,8):center=(-.48,.28);size=.56
-    sky['center'].value=center;sky['size'].value=size*(1+.013*beat);sky['time'].value=t;sky['impact'].value=beat;sky['tint'].value=accent
+    elif n in (1,4,9):center=(.08*math.cos(t*.21),(-1.16+u*.08 if n==4 else -.92+u*.18));size=.62
+    elif n in (2,3,8):
+        center=(-.48,.28);size=.56
+        if a.beat_cut and n in (2,3):
+            phase_color=smooth((t-cuts[3]+.65)/1.3)
+            accent=tuple(v*(1-phase_color)+j*phase_color for v,j in zip(rgba(colors[2])[:3],rgba(colors[3])[:3]))
+    sky['center'].value=center;sky['size'].value=size*(1+.002*beat);sky['time'].value=t;sky['impact'].value=beat;sky['tint'].value=accent
     world.render(gl.TRIANGLES,vertices=3)
     if 0<n<11:
         rect(960,540,1922,1082,'#05071B',.47)
@@ -190,60 +253,95 @@ def frame(t):
         sprite_at(mark(),185,286,104,104,f)
         tag('WINDOWS   /   DESKTOP',276,286,col,f)
         txt('ORBIT',118,488+(1-f)*55,215,white,f,True,True,12,scale=1+.028*u)
-        txt('桌面助手',134,672,70,col,ease((t-2.768)/.65),True,spacing=10,scale=1+beat*.02)
-        txt('计时、音乐和游戏，一眼看见。',138,797,38,soft,ease((t-4.583)/.72))
-        if t>6.4:
+        txt('桌面助手',134,672,70,col,ease((t-origin-2*B)/.6),True,spacing=10,scale=1+beat*.02)
+        txt('音乐、计时、帧率，一眼看见。',138,796,36,white,ease((t-origin-3*B)/.59))
+        if t>origin+5*B:
             for j,label in enumerate(['计时','音乐','帧率']):
-                f=ease((t-6.403-j*B)/.38)
+                f=1 if a.preview else ease((t-origin-(5+j)*B)/.34)
                 x=221+j*210
                 rect(x,940,178*f,67,'#BAC3FF',.13*f,33)
                 txt(label,x,940,29,white,f,align='mid')
     elif n==1:
         txt('从一张桌面开始',960,156+40*(1-reveal),65,white,reveal,True,align='mid')
-        z=smooth((local-8*B)/1.7)
-        card('home',960+80*z,603+139*z+265*(1-reveal),1110+404*z+60*u,reveal,-.18*(1-u),.075*(1-u))
+        z=smooth((local-(4 if a.beat_cut else 8)*B)/1.7)
+        card('home',960+38*z,598+131*z+240*(1-reveal),1110+376*z+42*u,reveal,-.18*(1-u),.075*(1-u))
+    elif n==3 and a.beat_cut:
+        f=ease(local/.52)
+        txt('这一句，跟着旋律走',960,179+47*(1-f),71,white,f,True,align='mid')
+        txt('正在播放    ·    Gody《苹果进行曲》',960,279,32,col,ease((local-.32)/.56),align='mid')
+        sing(t,local,f,col,amp,beat)
     elif n in (2,3,8):
         title,subtitle,anchor,advance={
             2:('只在有事时展开','空闲时，一枚安静的黑色胶囊。',0,52),
             3:('这一句，跟着旋律走','暂停留在岛上，拖动就能跳转。',621,55),
             8:('倒计时，不用来回切','Windows 时钟和内置计时器都能上岛。',1080,45)
         }[n]
-        txt(title,960,194+47*(1-reveal),71,white,reveal,True,align='mid')
-        txt(subtitle,960,302,32,col,ease((s-.39)/.82),align='mid')
+        hold=1-smooth((t-cuts[3]+.5)/.5) if n==2 and a.beat_cut else 1.
+        txt(title,960,194+47*(1-reveal)-24*(1-hold),71,white,reveal*hold,True,align='mid')
+        txt(subtitle,960,302,32,col,ease((s-.39)/.82)*hold,align='mid')
         if n==3:
             for i in range(75):
                 ampl=amp[i] if amp is not None else (.34+.66*math.sin(i*.52+t*2.6)**2)*(.67+.33*math.sin(i*.21-t*6))
                 rect(151+i*21.9,700,5,(22+152*ampl)*(1+beat*.23),col,.27*reveal,2.4)
         w=1240+math.sin(t*.88)*38
         f=anchor+advance*s
-        if n==8:
-            f=111+(local/6.7)*166 if local<6.7 else 1175+min(79,max(0,(local-7.14)*13.7))
+        if n==8 and not a.beat_cut:
+            f=111+(local/6.7)*166 if local<6.7 else 1205+min(49,max(0,(local-6.7)*15))
             reveal*=1-.98*math.exp(-((local-6.7)/.2)**2)
-        if n==3 and a.beat_cut:
-            f=float(np.interp(local,[0,4*B,8*B,12*B,22*B,24*B,28*B,32*B],[610,648,760,814,1009,1033,1087,1172]))
+        if n==2 and a.beat_cut:
+            w=1200+38*math.sin(local*.59)-70*smooth((local-13.5*B)/(2.5*B))
         if n==2 and s<2.1:f=15
         if n==2 and s>=2.1:f=56+(s-2.1)*39
-        if n==2 and s<2.1:rect(960,559,425,130,'#AAA9EB',.1*(1+beat),65)
-        island(f,960,741+(1-reveal)*154,w,reveal)
+        y=741+(1-reveal)*154
+        if n==2 and a.beat_cut:y-=52*smooth((local-13.5*B)/(2.5*B))
+        if n==2 and s<2.1:
+            for pad in (12,28,44):
+                rect(960,y-81*w/374,116*w/374+pad,34*w/374+pad,
+                     '#AAA9EB',.038*reveal*(1+beat)*(1-smooth((s-1.83)/.27)),(34*w/374+pad)/2)
+        if n in (2,8) and a.beat_cut:
+            folder,stamp=(singdir/'timer',local) if n==8 else (singdir,t)
+            with Image.open(folder/f'{round(stamp*a.fps):05}.png') as im:vocals.write(im.tobytes('raw','RGBA'))
+            sprite_at(vocals,960,y,w,w*212/374,reveal)
+            if n==2:
+                for j,(at,stop,label_text) in enumerate([(0,4,'空闲'),(4,6,'系统专注'),(6,14,'开始计时'),(14,16,'空闲')]):
+                    k=ease((local-at*B)/.34)*(1-smooth((local-stop*B+.23)/.23))
+                    txt(label_text,960,851+(1-k)*14,28,col,k*.9,align='mid',spacing=4)
+        else:island(f,960,y,w,reveal)
         if n==8:
             txt('计时器卡片首次识别时需保持可见',960,931,23,soft,.9*reveal,align='mid')
     elif n==4:
-        txt('流畅，看每一帧。',960,186,73,white,reveal,True,align='mid')
+        txt('哪一帧，卡了一下？',960,186,73,white,reveal,True,align='mid')
         txt('游戏帧率   /   自建样本',960,294,29,col,reveal,align='mid')
         for i,(v,cap) in enumerate([('79.0','平均 FPS'),('39.6','1% LOW'),('15.0','P99  ·  ms')]):
             k=ease((local-(2+2*i)*B)/.58)
             txt(v,530+430*i,462+(1-k)*65,87,col if i==1 else white,k,False,True,align='mid')
             txt(cap,530+430*i,550,26,soft,k,align='mid')
-        for j in range(4):rect(960,670+j*78,1540,1,soft,.18)
+        for j in range(4):
+            rect(960,695+j*74,1540,1,soft,.18*reveal)
+            txt(str((3-j)*25),158,695+j*74,21,soft,.74*reveal,en=True,align='right')
+        txt('ms',158,612,19,soft,.74*reveal,en=True,align='right')
+        for j in range(5):
+            x=190+j*1540/4
+            rect(x,791,1,252,soft,.11*reveal)
+            txt(f'{7.6*j:.1f} s',x,954,21,soft,.76*reveal,en=True,align='mid')
         progress=smooth((s-.93)/6.39)
         sprite_at(plot,960,771,1540,305,1,clip=progress)
+        if 0<progress<1:
+            x=190+progress*1540
+            y=771+(265-float(np.interp(progress*154,np.arange(155),peaks))*5.35)*305/550
+            rect(x,791,2,252,col,.38,1)
+            rect(x,y,27,27,col,.22,14)
+            rect(x,y,10,10,'#F1FFF9',1,5)
         for i in [14,37,92,119,139]:
             if i/154<progress:
                 x=190+i/154*1540;y=771+(265-peaks[i]*5.35)*305/550
                 rect(x,y,20+beat*8,20+beat*8,'#FFA763',.24,14);rect(x,y,11,11,'#FFB977',1,6)
-        if s>7.3:txt('94 ms',1379,601,33,'#FFBD85',ease((s-7.3)/.42),en=True,align='mid')
+        if s>7.3:
+            f=ease((s-7.3)/.42)
+            rect(1380,592,140*f,55,'#FFAD6B',f*.17,27)
+            txt('94 ms',1380,592,32,'#FFBD85',f,en=True,align='mid')
     elif n==5:
-        lines('这一帧，/慢在哪里？','点击慢帧，回到曲线上的那一刻。',s,col,y=335)
+        lines('点开慢帧，/查看线索','对照帧时间曲线和当时的系统负载。',s,col,y=335)
         f=ease((s-1.4)/1.2)
         txt('94',120,754,130,col,f,en=True)
         txt('ms',295,777,54,col,f,en=True)
@@ -253,7 +351,7 @@ def frame(t):
     elif n in [6,7]:
         title,small,one,two=('按下 F8/留下这一刻','回放最近 60 秒，对比两次负载。','performance','compare') if n==6 else ('批量处理/少点几次','转换图片、打包文件，复查磁盘变化。','files','disk')
         lines(title,small,s,col,y=390)
-        switch=smooth((local-(8 if n==6 else 10)*B+.32)/.64)
+        switch=smooth((local-(6 if a.beat_cut else 8 if n==6 else 10)*B+.32)/.64)
         card(one,1308+(1-reveal)*410-switch*210,557-switch*185,1010+52*u,reveal*(1-switch),-.23+.08*u,.06)
         card(two,1306+(1-switch)*266,565+190*(1-switch),1024+24*u,switch,-.17+.11*u,.04)
         f=ease((s-1.48)/1.12)
@@ -261,7 +359,7 @@ def frame(t):
     elif n==9:
         txt('白天，入夜。',960,162,70,white,reveal,True,align='mid')
         txt('深浅主题与四种强调色，随你切换。',960,261,32,soft,reveal,align='mid')
-        sw=smooth((local-(16 if a.beat_cut else 9)*B+.47)/.94)
+        sw=smooth((local-(8 if a.beat_cut else 9)*B+.47)/.94)
         card('home',1030+sw*232,640-68*sw,1020-202*sw,reveal*(1-.25*sw),-.17,-.05)
         card('day',604+sw*160-(1-reveal)*590,620+43*(1-sw),720+242*sw,reveal,.20-.10*sw,.02)
         for j,c in enumerate(['#A39BFF','#6BEACB','#FB98C8','#76BFFF']):
@@ -277,7 +375,9 @@ def frame(t):
             rect(1313,y,547,14,'#373F58',reveal,7)
             rect(1039+274*pp,y,548*pp,14,col if j%2==0 else '#A9BBFF',reveal,7)
             txt(str(int(pp*100))+'%',1720,y,31,col,reveal,en=True,align='right')
-        txt('分段示意' if s<7.25 else '完整性校验通过',1341,848,34,white,reveal,True,align='mid')
+        ok=smooth((s-7.25)/.48)
+        txt('分段示意',1341,848-16*ok,34,white,reveal*(1-ok),True,align='mid')
+        txt('完整性校验通过',1341,848+16*(1-ok),34,col,ok,True,align='mid')
     elif n==11:
         sprite_at(mark(),187,245,120,120,reveal)
         txt('ORBIT',114,465+45*(1-reveal),197,white,reveal,True,True,10)
@@ -285,30 +385,52 @@ def frame(t):
         txt('Windows x64     /     GPL-3.0',135,745,39,white,ease((s-.95)/1.17),en=True)
         txt('GitHub     ·     Gitee     ·     GitCode',136,848,33,soft,ease((s-1.38)/1.26),en=True)
         txt('github.com/1922708082/ORBIT',136,947,30,col,ease((s-1.87)/1.23),en=True)
+        f=ease((s-1.7)/1.02)
+        sprite_at(repo_code(),960,808+(1-f)*48,246,246,f,r=16)
+        txt('扫码查看项目',960,963,23,soft,f,align='mid',spacing=3)
+        if a.beat_cut:txt('配乐    Gody《苹果进行曲》',1788,950,26,soft,ease((s-2.3)/1.12),align='right')
     if n==0:rect(960,540,1930,1090,'#030510',1-smooth(s/1.12))
     if n==11:rect(960,540,1930,1090,'#030510',smooth((s-8.33)/1.67))
-    else:
-        k=smooth((t-cuts[n+1]+.41)/.41)
+    elif not (n==2 and a.beat_cut):
+        transition=.13 if n==3 and a.beat_cut else .41
+        k=smooth((t-cuts[n+1]+transition)/transition)
         rect(960,540,1920,1080,'#080B18',k*.94)
         if k>0:rect(-226+2380*k,540,326,1250,col,math.sin(k*math.pi)*.12,43)
-    if n>0 and local<.32:rect(960,540,1920,1080,col,.135*math.exp(-local*14))
+    if n>0 and local<.32 and not (n==3 and a.beat_cut):rect(960,540,1920,1080,col,.095*math.exp(-local*14))
     if 0<n<11:
         rect(960,1076,1920,3,'#AAB0F0',.19)
         rect(960*t/duration,1076,1920*t/duration,3,col,.7)
         for j in range(4):
-            which=round((t-phase-(first if t<60.503 else second))/B)%4
+            which=round((t-phase-origin)/B)%4
             rect(1600+24*j,1018,9,9+beat*14*(j==which),col,.85 if j==which else .29,4)
+    if master and not a.preview:
+        ctx.disable(gl.BLEND)
+        encoded.use()
+        scene.use(0)
+        packer.render(gl.TRIANGLES,vertices=3)
+        ctx.enable(gl.BLEND)
+        return encoded.read(components=1,alignment=1,dtype='u2')
     return fb.read(components=3,alignment=1)
 if a.preview:
     page=Image.new('RGB',(3*552,4*311),'#080A12')
     for i in range(12):
         im=Image.frombytes('RGB',(W,H),frame(cuts[i]*.402+cuts[i+1]*.598)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-        if i==0:im.save(out/'ORBIT-cover.jpg',quality=96,subsampling=0)
+        if i==0:
+            poster=Image.frombytes('RGB',(W,H),frame(cuts[1]-.52)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+            poster.save(out/'ORBIT-cover.jpg',quality=96,subsampling=0)
         page.paste(im.resize((548,308),Image.Resampling.LANCZOS),(552*(i%3),311*(i//3)))
     page.save(out/'story.jpg',quality=93)
 else:
-    codec=['-preset','fast','-crf','17','-threads','7'] if a.encode=='libx264' else ['-preset','p5','-rc','vbr','-cq','17','-b:v','7M','-maxrate','14M','-bufsize','21M']
-    cmd=[ff,'-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(a.fps),'-i','-','-vf','vflip,format=yuv420p','-an','-c:v',a.encode,*codec,'-movflags','+faststart',str(out/'picture.mp4')]
+    codec=['-preset','fast','-crf','15','-threads','7'] if a.encode=='libx264' else ['-preset','p6','-rc','vbr','-cq','13','-b:v','17M','-maxrate','36M','-bufsize','48M']
+    fmt=['-vf','vflip,scale=out_color_matrix=bt709,format=yuv420p']
+    if master:
+        codec=['-profile:v','main10','-tag:v','hvc1','-preset','p6','-tune','hq','-rc','vbr','-cq','12','-b:v','44M',
+               '-maxrate','76M','-bufsize','100M','-spatial-aq','1','-aq-strength','6','-rc-lookahead','24','-bf','3']
+        fmt=[]
+    keyframes=','.join(f'{round(x*a.fps)/a.fps:.6f}' for x in cuts[:-1])
+    cmd=[ff,'-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','p010le' if master else 'rgb24','-s',f'{W}x{H}','-r',str(a.fps),'-i','-',*fmt,
+         '-an','-c:v',a.encode,*codec,'-g',str(a.fps*2),'-force_key_frames',keyframes,'-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
+         '-color_range','tv','-movflags','+faststart',str(picture)]
     enc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
     try:
         for i in range(round(duration*a.fps)):

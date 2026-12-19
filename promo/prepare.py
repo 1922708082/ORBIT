@@ -1,5 +1,5 @@
 """离线录制 ORBIT 的实际前端。演示数据只来自生成器，不采集真实桌面。"""
-import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -8,7 +8,7 @@ dst=base/'artifacts/film/ui'
 dst.mkdir(exist_ok=True,parents=True)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='msedge',headless=True)
-    p=browser.new_page(offline=True,viewport={'width':1280,'height':820},device_scale_factor=1.5,reduced_motion='reduce')
+    p=browser.new_page(offline=True,viewport={'width':1280,'height':820},device_scale_factor=3,reduced_motion='reduce')
     p.set_default_timeout(4500)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
@@ -22,7 +22,8 @@ with sync_playwright() as pw:
         if selector:p.locator(selector).first.screenshot(path=str(dst/(name+'.png')))
         else:p.screenshot(path=str(dst/(name+'.png')))
         assert not errors,errors
-    p.evaluate("()=>{S.version='0.7.0';S.samples=Array.from({length:61},(_,i)=>demoSample(Date.now()-(60-i)*1000));paint()}")
+    version=ET.parse(base/'Orbit.csproj').findtext('PropertyGroup/Version')
+    p.evaluate("version=>{S.version=version;S.samples=Array.from({length:61},(_,i)=>demoSample(Date.now()-(60-i)*1000));paint()}",version)
     shot('home')
     shot('overview','.summary')
     p.evaluate("()=>{S.theme='light';theme()}")

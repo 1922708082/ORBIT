@@ -34,6 +34,10 @@ void main() {
  float dist=length(v)/size;
  vec3 accent=mix(vec3(.17,.73,1.),tint,.62);
  vec3 light=normalize(vec3(-.71+.42*sin(t),.92,-.26));
+ float tilt=.29+.13*sin(t*.53);
+ vec3 axis=normalize(vec3(-tilt,1.,.31+.082*cos(t)));
+ vec3 right=normalize(cross(axis,vec3(0.,0.,1.)));
+ vec3 across=cross(right,axis);
  col+=accent*(.24*exp(-abs(dist-1.)*4.)+.051*exp(-abs(dist-1.)*1.8));
  vec3 ro=vec3(0,0,4.8);
  vec3 rd=normalize(vec3(v/size,-4.6947));
@@ -42,34 +46,53 @@ void main() {
   hit=-b-sqrt(det);
   vec3 n=normalize(ro+hit*rd);
   float lum=max(0.,dot(light,n));
-  float lat=n.y+.15*n.x;
-  float grain=noise(vec2(n.x*2.-t,lat*26.))*.18+noise(vec2(n.x*3.-t*1.7,lat*81.))*.05;
+  float lat=dot(n,axis);
+  float x=n.x*2.-t*.65;
+  float curl=noise(vec2(x*1.7,lat*7.))*.042+noise(vec2(x*4.,lat*16.))*.007;
+  float grain=noise(vec2(x,(lat+curl)*26.))*.14+noise(vec2(x*2.,(lat+curl)*81.))*.08;
+  grain+=.026*noise(vec2(x*5.,(lat+curl)*270.));
+  float shadowT=-lat/dot(light,axis);
+  float shadowR=length(n+light*shadowT);
+  if(shadowT>0.)lum*=1.-.48*exp(-43.*pow(abs(shadowR-1.58),2.));
   float rim=pow(1.-max(dot(n,-rd),0.),2.7);
   col=.014+vec3(.009,.014,.032)+tint*(.035+lum*(.24+grain)+rim*.62);
   col+=vec3(.49,.78,1.)*rim*(.15+lum*2.6)+tint*pow(lum,5.)*.28;
   col+=.22*pow(lum,9.)*accent;
  }
- float tilt=.29+.13*sin(t*.53);
- vec3 axis=normalize(vec3(-tilt,1.,.31+.082*cos(t)));
  float d=-dot(axis,ro)/dot(rd,axis);
  vec3 at=ro+d*rd;float radius=length(at);
  if(d>0.&&d<hit&&radius>1.09&&radius<2.7){
-   vec3 right=normalize(cross(axis,vec3(0.,0.,1.)));
-   float a=atan(dot(at,cross(right,axis)),dot(at,right));
+   float a=atan(dot(at,across),dot(at,right));
    float band=exp(-23.04*(radius-1.59)*(radius-1.59));
    float dust=.06+.39*noise(vec2(radius*81.,a*.4-t))+.55*noise(vec2(radius*189.,a*1.35-t*1.7));
    float dashes=pow(.5+.5*cos(a+time*.86),23.);
    float tr=abs(radius-2.11),tr2=abs(radius-1.35);
-   float aa=clamp(fwidth(radius),.001,.08);
+   float aa=clamp(fwidth(radius)*res.y/1080.,.001,.08);
    float tail=(.10+1.7*dashes)*exp(-tr/(aa*1.2));
    float core=exp(-tr2/(aa*1.4));
    vec3 icy=mix(accent,vec3(.86,.86,1.),.47+.38*sin(a*2.-t));
-   col+=icy*(tail+.32*core+(.48+impact*.14)*band*dust+exp(-tr*40.)*dashes*.33);
+   float sunlight=dot(at,light)>0.?1.:smoothstep(.88,1.12,length(cross(at,light)));
+   col+=icy*(tail+.32*core+(.48+impact*.14)*band*dust+exp(-tr*40.)*dashes*.33)*(.26+.74*sunlight);
    col+=vec3(.89,.80,1.)*exp(-tr*38.-(1.-cos(a+time*.86))*1800.);
    col+=tint*exp(-abs(radius-2.45)/aa)*.115;
  }
+ // 倾斜轨道上的小卫星与主星共享光源和深度，掠过背面时被球体遮挡。
+ float theta=1.22+time*.22;
+ vec3 moon=1.91*(cos(theta)*right+sin(theta)*across);
+ moon.z+=.41*axis.z*cos(theta);
+ vec3 cam=ro-moon;
+ float foot=dot(cam,rd);
+ vec3 off=cam-rd*foot;
+ float edge=length(off),radiusMoon=.047;
+ if(-foot<hit+radiusMoon && edge<radiusMoon+.003){
+   vec3 mn=normalize(off-rd*sqrt(max(0.,radiusMoon*radiusMoon-edge*edge)));
+   float day=max(0.,dot(mn,light));
+   float rim=pow(1.-max(0.,dot(mn,-rd)),3.);
+   vec3 satellite=.035*tint+day*mix(accent,vec3(.79,.91,1.),.67)+rim*(.08+.62*day);
+   col=mix(col,satellite,1.-smoothstep(radiusMoon-.002,radiusMoon+.002,edge));
+ }
  col+=vec3(.55,.75,1.)*exp(-abs(dist-1.)*168.)*(.07+.82*max(0.,dot(normalize(v),light.xy)));
  col*=1.03-.26*dot(p,p);
- col+=(hash(gl_FragCoord.xy)-.5)*.013;
- frag=vec4(col,1.);
+ col+=(hash(gl_FragCoord.xy)-.5)*(res.y>1080.?.004:.009);
+ frag=vec4(clamp(col,0.,1.),1.);
 }

@@ -1,6 +1,6 @@
-# ORBIT 桌面助手 · 0.7.0
+# ORBIT 桌面助手 · 0.7.1
 
-[GitHub 下载](https://github.com/1922708082/ORBIT/releases/tag/v0.7.0) · [Gitee 下载](https://gitee.com/muya0/ORBIT/releases/tag/v0.7.0) · [GitCode 下载](https://gitcode.com/m0_60328862/ORBIT/releases/tag/v0.7.0)
+[GitHub 下载](https://github.com/1922708082/ORBIT/releases/tag/v0.7.1) · [Gitee 下载](https://gitee.com/muya0/ORBIT/releases/tag/v0.7.1) · [GitCode 下载](https://gitcode.com/m0_60328862/ORBIT/releases/tag/v0.7.1)
 
 ![ORBIT 桌面助手](docs/ORBIT-cover.jpg)
 
@@ -12,7 +12,7 @@
 
 ## 更新
 
-进入[个性化 → 软件更新](docs/updates.png)，点击「检查更新」。应用并行读取三个仓库的 stable.json，验证签名并选择可用的最新稳定版。首次下载需从发行页获取 0.7.0 或更新版本。
+进入[个性化 → 软件更新](docs/updates.png)，点击「检查更新」。应用并行读取三个仓库的 stable.json，验证签名并选择可用的最新稳定版。0.7.1 开始通过 GitCode 的公开内容接口读取清单，兼容不提供 JSON 原始预览的仓库。使用 0.7.0 的用户仍可从另外两个源接收本次更新。
 
 选择「下载更新」后，客户端尝试四路分段下载。不支持范围请求的来源会退回单连接，失败后尝试清单中的备用来源。可中途取消。程序对文件大小和 SHA-256 进行校验，完成后等待你点击「重启更新」。请先保存当前会话的记录并停止帧率采集。无法替换时，可打开下载目录手动安装。
 

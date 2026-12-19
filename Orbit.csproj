@@ -15,7 +15,7 @@
     <ApplicationManifest>Native\app.manifest</ApplicationManifest>
     <AssemblyName>ORBIT</AssemblyName>
     <RootNamespace>Orbit</RootNamespace>
-    <Version>0.7.0</Version>
+    <Version>0.7.1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>ORBIT 桌面助手</Product>
     <Description>ORBIT 桌面控制中心</Description>
