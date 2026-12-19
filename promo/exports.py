@@ -1,6 +1,6 @@
 """从已校验的原画生成 H.264 通用版、平台小体积版和歌词片段。无需重新录制 UI。"""
 from pathlib import Path
-import subprocess, argparse
+import subprocess, argparse, shutil
 import imageio_ffmpeg
 
 folder=Path(__file__).resolve().parents[1]/'artifacts/film'
@@ -29,3 +29,4 @@ if __name__=='__main__':
     export('ORBIT-Island.mp4',clip=True)
     export('ORBIT-Launch-web.mp4',web=True)
     export('ORBIT-Launch.mp4')
+    shutil.copyfile(Path(__file__).with_name('player.html'),folder/'ORBIT-Player.html')

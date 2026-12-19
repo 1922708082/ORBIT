@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ORBIT · 桌面助手发布片</title>
+<style>
+:root{color-scheme:dark;--ink:#f1f4ff;--quiet:#a6aec6;--focus:#b9bdff;--blue:#84dcf3;--glass:#ffffff09;--line:#c4d1fa22}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font:14px "Segoe UI","Microsoft YaHei UI",sans-serif;background:radial-gradient(ellipse at 35% -10%,#25305577,transparent 62%),#070a12}
+main{max-width:1650px;margin:auto;width:90%;padding:clamp(22px,4.6vh,80px) 0 28px}
+header,footer,nav,.bar,.times,.track,.brand,.identity,.quality,.caption{display:flex;align-items:center}
+header,footer,.bar,.times{justify-content:space-between}
+header{margin-bottom:26px;gap:22px;flex-wrap:wrap}
+button,a{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button{border:0;background:none;padding:0}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.brand{font:700 22px/1 "Segoe UI",sans-serif;letter-spacing:.22em;gap:15px}
+.planet{position:relative;width:32px;height:32px;border-radius:50%;background:radial-gradient(ellipse at 42% 120%,#0c1026 11%,#23325a 57%,#a7d1ff 80%,#fff 88%);box-shadow:0 0 21px #82b2ff55}
+.planet:after{position:absolute;content:"";border:1.5px solid #b2caff;border-radius:50%;height:11px;width:153%;left:-30%;top:27%;transform:rotate(-26deg);border-top-color:transparent;box-shadow:0 3px 6px #8a98ff36}
+.identity{gap:20px}
+.title{color:var(--quiet);border-left:1px solid var(--line);padding-left:20px;letter-spacing:.12em}
+.quality{gap:3px;padding:4px;background:var(--glass);border:1px solid var(--line);border-radius:30px}
+.quality button{padding:9px 18px;border-radius:24px;color:var(--quiet);font-weight:550;font-size:13px}
+.quality button[aria-pressed=true]{background:#cedaff;color:#0a0e21}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(230px,19vw,310px);gap:28px}
+.screen{position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:20px;background:#050810;box-shadow:0 20px 70px #0006;isolation:isolate}
+.screen:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--line);pointer-events:none}
+video{display:block;height:100%;width:100%;object-fit:contain}
+video:fullscreen{object-fit:contain}
+.big{position:absolute;left:73%;top:48%;transform:translate(-50%,-50%);border:1px solid #ffffff57;background:#ffffff16;backdrop-filter:blur(10px);border-radius:50%;width:clamp(51px,5vw,82px);aspect-ratio:1;display:grid;place-content:center;transition:background .2s}
+.big[hidden]{display:none}
+.big:hover{background:#ffffff36}
+svg{display:block;width:21px;height:21px;fill:currentColor}
+.big svg{width:32px;height:32px}
+.bar button{display:grid;place-items:center;min-width:36px;height:38px;border-radius:12px}
+.bar button:hover{background:#ffffff12}
+.track{gap:12px}
+.track b{font-weight:600;font-size:15px}
+.times,.chapter time,.tag{font-variant-numeric:tabular-nums;font-family:Consolas,"Segoe UI",monospace;font-size:13px}
+.times{color:var(--quiet);gap:9px}
+.times strong{color:var(--ink);font-weight:400}
+.scrub{position:relative;margin-top:15px;height:21px;display:flex;align-items:center;--part:0%}
+.scrub input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+.scrub span{width:100%;height:4px;background:linear-gradient(to right,var(--blue),var(--focus) var(--part),#30364d var(--part));border-radius:6px}
+.scrub:after{content:"";position:absolute;left:var(--part);height:10px;width:10px;background:#fff;border-radius:50%;transform:translateX(-5px);box-shadow:0 0 12px #b7bcff}
+.scrub:focus-within{outline:1px solid var(--blue)}
+.scrub i{position:absolute;height:6px;width:2px;background:#080c18}
+aside{padding:17px 14px 12px;display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);background:linear-gradient(144deg,#ffffff08,#ffffff02);border-radius:20px}
+.caption{justify-content:space-between;margin:0 12px 15px;font-size:17px;font-weight:600;letter-spacing:.08em}
+.tag{font-size:11px;color:#8995bc;letter-spacing:.09em}
+nav{flex:1;flex-direction:column;justify-content:space-between;gap:3px}
+.chapter{display:flex;width:100%;gap:20px;align-items:center;padding:9px 13px;border-radius:11px;color:#bdc5dc;min-height:34px;text-align:left;flex:1}
+.chapter time{color:#8592b6;font-size:13px}
+.chapter[aria-current=true]{background:#a1acff23;color:white}
+.chapter[aria-current=true] time{color:var(--blue)}
+.chapter[aria-current=true]:after{content:"";margin-left:auto;width:6px;height:6px;border-radius:5px;background:var(--blue);box-shadow:0 0 9px #75d6ff}
+.chapter:hover{background:#ffffff10}
+footer{margin-top:22px;border-top:1px solid var(--line);padding-top:24px;color:var(--quiet);gap:20px;flex-wrap:wrap}
+footer a{color:#d3dcff;text-decoration:none;border-bottom:1px solid #d3dcff50;padding:4px 0}
+footer a:hover{color:white;border-color:white}
+#notice{color:#9bcfe0;margin-top:8px;font-size:13px}
+@media(max-width:1020px){.grid{grid-template-columns:1fr;gap:14px}aside{padding:14px}nav{display:grid;grid-template-columns:repeat(3,1fr)}.chapter{gap:12px}.caption{margin-bottom:9px}main{width:94%}}
+@media(max-width:690px){main{width:96%;padding-top:18px}.grid{gap:10px}header{margin:0 6px 16px;gap:16px}.title{font-size:12px}.brand{font-size:17px}.planet{width:23px;height:23px}.quality button{padding:7px 13px}.screen{border-radius:11px}.track{gap:4px}.track b{font-size:13px}nav{grid-template-columns:repeat(2,minmax(0,1fr))}aside{padding:9px 5px}.chapter{padding:8px;gap:8px;font-size:13px}.chapter[aria-current=true]:after{display:none}.times{font-size:11px;gap:4px}.caption{font-size:15px}.bar button{min-width:30px}.scrub{margin-top:5px}footer{font-size:12px;margin:12px 5px;gap:12px;padding-top:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="identity"><div class="brand"><span class="planet"></span>ORBIT</div><div class="title">桌面助手发布片</div></div>
+<div class="quality" aria-label="播放画质"><button data-q="master" title="3840 × 2160 · HEVC Main 10">4K 原画</button><button data-q="full" title="1920 × 1080 · H.264">1080p 高清</button><button data-q="web" title="1920 × 1080 · H.264">轻量版</button></div>
+</header>
+<div class="grid">
+<section>
+<div class="screen">
+<video id="film" poster="ORBIT-cover.jpg" playsinline preload="metadata" aria-label="ORBIT 发布片"></video>
+<button class="big" aria-label="开始播放"><svg viewBox="0 0 24 24"><path d="M6 3 22 12 6 21Z"/></svg></button>
+</div>
+<div class="scrub"><span></span><input id="position" type="range" aria-label="播放进度" min="0" max="121.48333" step=".01666667" value="0"></div>
+<div class="bar">
+<div class="track"><button id="toggle" aria-label="播放"><svg viewBox="0 0 24 24"><path d="M6 3 22 12 6 21Z"/></svg></button>
+<button id="mute" aria-label="静音"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14" stroke="currentColor" fill="none" stroke-width="1.7"/></svg></button><b id="current">序幕</b></div>
+<div class="track"><div class="times"><strong id="stamp">00:00</strong><span>/</span><span>02:01</span></div><button id="expand" aria-label="全屏"><svg viewBox="0 0 24 24" fill="none"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></div>
+</div>
+<div id="notice" role="status"></div>
+</section>
+<aside><div class="caption">章节<span class="tag">12 CHAPTERS</span></div><nav aria-label="选择章节"></nav></aside>
+</div>
+<footer><span>配乐　Gody《苹果进行曲》　·　60 帧 / 秒</span><a href="ORBIT-Island.mp4">单独播放灵动岛片段　↗</a></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),v=$('video'),big=$('.big'),seek=$('#position'),notice=$('#notice')
+const chapters=['序幕','桌面总览','灵动岛','音乐与同步歌词','游戏帧率','慢帧分析','性能回放','文件工坊','系统倒计时','主题与强调色','四路更新','开源与下载']
+const markers=[0,377,713,1386,2732,3405,3741,4246,4751,5424,6097,6770].map(x=>x/60)
+const versions={master:'ORBIT-Launch-4K.mp4',full:'ORBIT-Launch.mp4',web:'ORBIT-Launch-web.mp4'}
+let quality,previous=-1,at=0,playing=false,loading=false
+function time(t){return [Math.floor(t/60),Math.floor(t)%60].map(x=>String(x).padStart(2,'0')).join(':')}
+function show(t){
+  seek.value=t;$('.scrub').style.setProperty('--part',100*t/Number(seek.max)+'%')
+  $('#stamp').textContent=time(t)
+  let index=markers.findLastIndex(n=>n<=t+.008)
+  if(index!==previous){previous=index;$('#current').textContent=chapters[index];document.querySelectorAll('.chapter').forEach((x,i)=>x.setAttribute('aria-current',String(index===i)))}
+}
+function pauseUI(){
+  big.hidden=!v.paused||v.currentTime>0&&!v.ended
+  $('#toggle').setAttribute('aria-label',v.paused?'播放':'暂停')
+  $('#toggle path').setAttribute('d',v.paused?'M6 3 22 12 6 21Z':'M5 4h5v16H5zM14 4h5v16h-5z')
+}
+function play(){playing=true;v.play().catch(e=>{if(e.name==='NotAllowedError')notice.textContent='点击播放继续观看'})}
+function toggle(){if(v.paused)play();else{playing=false;v.pause()}}
+function jump(t){at=Math.max(0,Math.min(t,Number(seek.max)));if(!loading)v.currentTime=at;show(at)}
+function choose(q){
+  if(quality===q)return
+  if(quality&&!loading&&!v.error){at=v.currentTime;playing=!v.paused}
+  quality=q;loading=true;v.src=versions[q]
+  document.querySelectorAll('[data-q]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.q===q)))
+  v.load()
+}
+v.onloadedmetadata=()=>{loading=false;if(at)v.currentTime=at;show(at);if(playing)play()}
+v.onerror=()=>{
+  if(quality!=='web'){
+    if(!loading){at=v.currentTime;playing=!v.paused||playing}
+    const next=quality==='master'?'full':'web'
+    notice.textContent=next==='full'?'当前环境无法播放 4K HEVC，已切换到 1080p 高清。':'当前环境无法打开高清文件，已切换到轻量版。'
+    choose(next)
+  }else notice.textContent='请将播放页和成片保存在同一个目录，也可以直接用本地播放器打开 MP4。'
+}
+chapters.forEach((title,i)=>{
+  let b=document.createElement('button');b.className='chapter';b.innerHTML='<time>'+time(markers[i])+'</time>'+title
+  b.onclick=()=>{jump(markers[i]);play()};$('nav').append(b)
+  if(i){const mark=document.createElement('i');mark.style.left=100*markers[i]/Number(seek.max)+'%';$('.scrub').append(mark)}
+})
+document.querySelectorAll('[data-q]').forEach(x=>x.onclick=()=>{notice.textContent='';choose(x.dataset.q)})
+v.onclick=big.onclick=$('#toggle').onclick=toggle
+v.onplay=v.onpause=v.onended=pauseUI
+v.ontimeupdate=()=>{if(!loading)show(v.currentTime)}
+seek.oninput=()=>jump(Number(seek.value))
+$('#mute').onclick=()=>{v.muted=!v.muted;$('#mute').style.opacity=v.muted?.43:1;$('#mute').setAttribute('aria-label',v.muted?'取消静音':'静音')}
+$('#expand').onclick=()=>v.requestFullscreen().catch(()=>{v.controls=true})
+document.addEventListener('fullscreenchange',()=>v.controls=!!document.fullscreenElement)
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('button,input')||e.ctrlKey||e.altKey||e.metaKey)return
+ if(e.code==='Space'){e.preventDefault();toggle()}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();jump(v.currentTime+(e.key==='ArrowRight'?5:-5))}
+})
+show(0)
+choose(v.canPlayType('video/mp4; codecs="hvc1.2.4.L153.B0"')?'master':'full')
+</script>
+</body>
+</html>
